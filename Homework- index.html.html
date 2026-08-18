@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Homework Reminder</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#f8dfe8;color:#333}
+.app{max-width:760px;margin:auto;min-height:100vh;background:#fff}
+header{background:#f39ab8;color:#fff;padding:28px 24px;border-radius:0 0 28px 28px}
+header h1{margin:0;font-size:30px}
+header p{margin:6px 0 0}
+main{padding:20px}
+.card{background:#fff;border:1px solid #eee;border-radius:20px;padding:20px;margin-bottom:18px;box-shadow:0 4px 16px #0000000a}
+h2{margin:0 0 16px}
+label{display:block;font-size:14px;font-weight:700;margin:12px 0 6px}
+input{width:100%;padding:13px;border:1px solid #ddd;border-radius:12px;font-size:16px}
+button{border:0;border-radius:12px;padding:12px 16px;font-weight:700;cursor:pointer}
+.primary{width:100%;background:#e8799f;color:white;margin-top:14px}
+.notify{background:#555;color:#fff;margin-bottom:10px;width:100%}
+.task{border:1px solid #eee;border-radius:16px;padding:16px;margin-top:12px}
+.task-top{display:flex;justify-content:space-between;gap:12px}
+.subject{font-size:18px;font-weight:800}
+.date{color:#777;font-size:14px;margin-top:5px}
+.badge{display:inline-block;padding:5px 9px;border-radius:99px;font-size:12px;font-weight:700}
+.wait{background:#fff0ba;color:#806300}
+.today{background:#ffd5df;color:#a62c57}
+.done{background:#d9f4df;color:#28703b}
+.actions{display:flex;gap:8px;margin-top:12px}
+.actions button{flex:1;background:#eee}
+.actions .finish{background:#e8799f;color:#fff}
+.empty{text-align:center;color:#999;padding:20px}
+.note{font-size:13px;color:#777;line-height:1.6}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+<h1>📚 Homework Reminder</h1>
+<p>บันทึกการบ้านและแจ้งเตือนเมื่อถึงกำหนดส่ง</p>
+</header>
+<main>
+<section class="card">
+<h2>เพิ่มการบ้าน</h2>
+<button class="notify" onclick="enableNotifications()">🔔 เปิดการแจ้งเตือน</button>
+
+<label>ชื่อวิชา</label>
+<input id="subject" placeholder="เช่น วิทยาการคำนวณ">
+
+<label>รายละเอียดงาน</label>
+<input id="detail" placeholder="เช่น ทำใบงานบทที่ 3">
+
+<label>วันส่ง</label>
+<input id="date" type="date">
+
+<label>เวลาที่ต้องส่ง</label>
+<input id="time" type="time" value="08:00">
+
+<button class="primary" onclick="addTask()">+ เพิ่มการบ้าน</button>
+<p class="note">เมื่อถึงวันและเวลาที่กำหนด เว็บไซต์จะแจ้งเตือนให้ส่งงาน หากเปิดหน้าเว็บค้างไว้และอนุญาตการแจ้งเตือน</p>
+</section>
+
+<section class="card">
+<h2>การบ้านของฉัน</h2>
+<div id="list"></div>
+</section>
+</main>
+</div>
+
+<script>
+let tasks=JSON.parse(localStorage.getItem("homeworkTasks")||"[]");
+
+function save(){localStorage.setItem("homeworkTasks",JSON.stringify(tasks));render();}
+
+async function enableNotifications(){
+  if(!("Notification" in window)){alert("เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือน");return;}
+  const p=await Notification.requestPermission();
+  if(p==="granted") new Notification("เปิดการแจ้งเตือนแล้ว",{
+    body:"เว็บไซต์พร้อมแจ้งเตือนเมื่อถึงกำหนดส่งการบ้าน"
+  });
+  else alert("กรุณาอนุญาตการแจ้งเตือนจากเบราว์เซอร์");
+}
+
+function addTask(){
+  const subject=document.getElementById("subject").value.trim();
+  const detail=document.getElementById("detail").value.trim();
+  const date=document.getElementById("date").value;
+  const time=document.getElementById("time").value;
+  if(!subject||!date||!time){alert("กรุณากรอกชื่อวิชา วันส่ง และเวลา");return;}
+  tasks.push({id:Date.now(),subject,detail,date,time,done:false,alerted:false});
+  document.getElementById("subject").value="";
+  document.getElementById("detail").value="";
+  document.getElementById("date").value="";
+  document.getElementById("time").value="08:00";
+  save();
+}
+
+function finish(id){
+  tasks=tasks.map(t=>t.id===id?{...t,done:!t.done}:t);
+  save();
+}
+
+function removeTask(id){
+  tasks=tasks.filter(t=>t.id!==id);
+  save();
+}
+
+function formatDate(d){
+  return new Date(d+"T00:00:00").toLocaleDateString("th-TH",
+    {day:"numeric",month:"long",year:"numeric"});
+}
+
+function render(){
+  const list=document.getElementById("list");
+  if(!tasks.length){list.innerHTML='<div class="empty">ยังไม่มีการบ้าน</div>';return;}
+  const now=new Date();
+  list.innerHTML=tasks.slice().sort((a,b)=>(a.date+" "+a.time).localeCompare(b.date+" "+b.time)).map(t=>{
+    const due=new Date(t.date+"T"+t.time);
+    let badge="wait",text="รอส่ง";
+    if(t.done){badge="done";text="ส่งแล้ว";}
+    else if(due<=now){badge="today";text="ถึงกำหนดแล้ว";}
+    return `<div class="task">
+      <div class="task-top">
+        <div>
+          <div class="subject">${esc(t.subject)}</div>
+          <div class="date">${esc(t.detail||"ไม่มีรายละเอียด")}</div>
+          <div class="date">กำหนดส่ง: ${formatDate(t.date)} เวลา ${esc(t.time)} น.</div>
+        </div>
+        <span class="badge ${badge}">${text}</span>
+      </div>
+      <div class="actions">
+        <button class="finish" onclick="finish(${t.id})">${t.done?"ยกเลิกส่งแล้ว":"ทำเครื่องหมายว่าส่งแล้ว"}</button>
+        <button onclick="removeTask(${t.id})">ลบ</button>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+function esc(s){
+  return s.replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[m]));
+}
+
+function checkDue(){
+  const now=new Date();
+  let changed=false;
+  tasks=tasks.map(t=>{
+    if(t.done||t.alerted)return t;
+    const due=new Date(t.date+"T"+t.time);
+    if(now>=due){
+      changed=true;
+      if("Notification" in window && Notification.permission==="granted"){
+        new Notification("📚 ถึงเวลาส่งการบ้านแล้ว!",{
+          body:`วิชา ${t.subject}${t.detail?" — "+t.detail:""}\nกำหนดส่ง ${t.time} น.`
+        });
+      }else{
+        alert(`📚 ถึงเวลาส่งการบ้านแล้ว!\nวิชา: ${t.subject}\nกำหนดส่ง: ${t.time} น.`);
+      }
+      return {...t,alerted:true};
+    }
+    return t;
+  });
+  if(changed)save();
+}
+render();
+setInterval(checkDue,1000);
+</script>
+</body>
+</html>
